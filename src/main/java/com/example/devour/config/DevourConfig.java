@@ -11,7 +11,9 @@ public final class DevourConfig {
             COOLDOWN, ESC_GRAB, ESC_MOUTH, ESC_THROAT, ESC_INSIDE, TAP_BURST, ACID_INTERVAL;
     public static final ForgeConfigSpec.BooleanValue REQUIRE_WEAKENED, ALLOW_PLAYERS, PROTECT_TAMED,
             RELEASE_ON_DEATH, LETHAL_DIGESTION;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BLACKLIST;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> BLACKLIST, CINE_MOBS;
+    public static final ForgeConfigSpec.BooleanValue CINE_ENABLED, CINE_CRIES;
+    public static final ForgeConfigSpec.IntValue CINE_DURATION;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -55,6 +57,14 @@ public final class DevourConfig {
         FP_BELLY_EXTRA = b.comment("Extra forward belly bulge in first person so it enters the frame")
                 .defineInRange("firstPersonBellyExtra", 1.0, 0.0, 3.0);
         b.pop();
+        b.push("cinematic");
+        CINE_ENABLED = b.comment("Letterboxed in-engine cinematic sequence").define("enabled", true);
+        CINE_DURATION = b.defineInRange("durationTicks", 240, 60, 1200);
+        CINE_CRIES = b.comment("Optional muffled character voice cues").define("muffledCries", true);
+        CINE_MOBS = b.defineListAllowEmpty("mobs",
+                List.of("devour:lamia", "devour:naga", "devour:gluttoness"), o -> o instanceof String);
+        b.pop();
+
         SPEC = b.build();
     }
 }
