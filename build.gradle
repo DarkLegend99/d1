@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.example.devour'
-version = '1.2.0'
+version = '1.2.1'
 base { archivesName = 'devour-1.20.1' }
 
 java {
@@ -32,4 +32,9 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// Produce the remapped production JAR after the regular jar task.
+jar {
+    finalizedBy 'reobfJar'
 }
