@@ -1,10 +1,12 @@
 package com.example.devour.client.gui;
 
 import com.example.devour.capability.DevourCapabilities;
+import com.example.devour.client.cinematic.DigestionCinematic;
 import com.example.devour.client.BellyVisuals;
 import com.example.devour.client.DevourTextures;
 import com.example.devour.client.render.AnatomyMesh;
 import com.example.devour.client.render.BellyKicks;
+import com.example.devour.client.render.DissolveMotes;
 import com.example.devour.client.render.MeshDraw;
 import com.example.devour.stomach.PreyAnim;
 import com.example.devour.stomach.StomachContent;
@@ -58,6 +60,7 @@ public class XrayPanel implements IGuiOverlay {
 
     @Override
     public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
+        if (DigestionCinematic.isActive()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.level == null || mode == Mode.OFF) return;
         StomachData stomach = mc.player.getCapability(DevourCapabilities.STOMACH).resolve().orElse(null);
@@ -171,16 +174,25 @@ public class XrayPanel implements IGuiOverlay {
                           StomachContent content, float[] position, float sizeFactor,
                           int light, float time, float peristalsis) {
         PreyAnim.State animation = PreyAnim.compute(content, time, peristalsis);
-        LivingEntity dummy = dummies.computeIfAbsent(content.type, id -> {
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
-            Entity entity = type == null ? null : type.create(mc.level);
+        drawMobModel(mc, pose, buffers, content.type, position, sizeFactor, animation, light, dummies);
+        DissolveMotes.render(pose, buffers, position, animation, content, time, light);
+    }
+
+    /** Shared mob renderer used by the x-ray preview and the cinematic. */
+    public static void drawMobModel(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
+                                    net.minecraft.resources.ResourceLocation type, float[] position,
+                                    float sizeFactor, PreyAnim.State animation, int light,
+                                    Map<net.minecraft.resources.ResourceLocation, LivingEntity> cache) {
+        LivingEntity dummy = cache.computeIfAbsent(type, id -> {
+            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+            Entity entity = entityType == null ? null : entityType.create(mc.level);
             return entity instanceof LivingEntity living ? living : null;
         });
         if (dummy == null) {
             VertexConsumer fallback = buffers.getBuffer(RenderType.entityTranslucentCull(DevourTextures.white()));
             MeshDraw.ellipsoid(pose, fallback, position[0] + animation.jx, position[1] + animation.jy,
                     position[2] + animation.jz, 1.2f * animation.sx, 1.2f * animation.sy,
-                    1.2f * animation.sz, 0xC080C080, light, 0.06f, 0f, time);
+                    1.2f * animation.sz, 0xC080C080, light, 0.06f, 0f, 0f);
             return;
         }
 
