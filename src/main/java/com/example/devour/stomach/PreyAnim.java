@@ -15,7 +15,15 @@ public final class PreyAnim {
     private static final State REUSE = new State();
 
     public static State compute(StomachContent c, float time, float peristalsis) {
-        State s = REUSE;
+        return computeInto(c, time, peristalsis, REUSE);
+    }
+
+    /** Independent state for render paths that can overlap the shared preview animation. */
+    public static State computeFresh(StomachContent c, float time, float peristalsis) {
+        return computeInto(c, time, peristalsis, new State());
+    }
+
+    private static State computeInto(StomachContent c, float time, float peristalsis, State s) {
         float seed = (c.id.hashCode() & 0xFFFF) / 65535f * 97f;
         float prog = c.progress();
         float cycle = 4.2f;
