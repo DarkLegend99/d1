@@ -208,8 +208,8 @@ public class XrayPanel implements IGuiOverlay {
         entityModel.setupAnim(dummy, animation.limbSwing, animation.limbAmount, animation.ageTicks,
                 animation.headYaw, animation.headPitch);
         entityModel.renderToBuffer(pose,
-                buffers.getBuffer(RenderType.entityCutoutNoCull(livingRenderer.getTextureLocation(dummy))),
-                light, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
+                buffers.getBuffer(RenderType.entityTranslucentCull(livingRenderer.getTextureLocation(dummy))),
+                light, OverlayTexture.NO_OVERLAY, animation.tintR, animation.tintG, animation.tintB, animation.alpha);
         pose.popPose();
     }
 
