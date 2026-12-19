@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+- Added a cinematic overlay for the configured Devour mobs, with a timed camera composition, captions and optional sound cues.
+- Added a separate animation state factory to prevent shared-state aliasing between the x-ray panel and cinematic.
+- Added dissolve motes and a soft dissolve-stage highlight.
+- Reused the x-ray mob renderer from the cinematic instead of adding a duplicate renderer.
+- Added cinematic mob selection, duration and sound settings.
+- Added a server-to-client cinematic start packet and Space/R skip controls.
+- Finalized production JARs through ForgeGradle's reobfJar task.
+
 ## 1.2.0
 - Added five-stage player capture sequence: GRAB, MOUTH, THROAT, STOMACH and SPIT.
 - Added server-authoritative struggle input, tap bursts and phase-specific escape thresholds.
