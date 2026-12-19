@@ -1,6 +1,7 @@
 package com.example.devour.client;
 
 import com.example.devour.DevourMod;
+import com.example.devour.client.cinematic.DigestionCinematic;
 import com.example.devour.client.gui.InsideOverlay;
 import com.example.devour.client.gui.XrayPanel;
 import com.example.devour.client.render.BellyLayer;
@@ -35,6 +36,7 @@ public final class DevourClient {
     @SubscribeEvent public static void overlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("xray", new XrayPanel());
         event.registerAboveAll("inside", new InsideOverlay());
+        event.registerAboveAll("digestion_cinematic", new DigestionCinematic());
     }
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.LAMIA.get(), SwallowerRenderer::new);
