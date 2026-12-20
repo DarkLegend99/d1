@@ -256,18 +256,6 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
         };
     }
 
-    @Override
-    public void positionRider(Entity passenger) {
-        super.positionRider(passenger);
-        if (passenger == getFirstPassenger()) {
-            // Slightly offset the lifted target towards the creature's face.
-            float forward = phase() == PreyData.GRAB ? 0.20f : phase() == PreyData.MOUTH ? 0.12f : 0.02f;
-            float yaw = getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
-            passenger.setPos(passenger.getX() - net.minecraft.util.Mth.sin(yaw) * forward,
-                    passenger.getY(), passenger.getZ() + net.minecraft.util.Mth.cos(yaw) * forward);
-        }
-    }
-
     @Override public boolean removeWhenFarAway(double distance) { return !busy() && super.removeWhenFarAway(distance); }
     @Override protected void dropCustomDeathLoot(net.minecraft.world.damagesource.DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
