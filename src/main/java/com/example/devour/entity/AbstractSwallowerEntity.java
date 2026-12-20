@@ -246,14 +246,17 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     @Override public LivingEntity getControllingPassenger() { return null; }
     @Override public void onPassengerTurned(Entity entity) { }
 
-    @Override public double getPassengersRidingOffset() {
-        return switch (phase()) {
-            case PreyData.GRAB -> getBbHeight() * (0.52f + 0.24f * phaseProgress());
-            case PreyData.MOUTH -> getBbHeight() * 0.92;
-            case PreyData.THROAT -> getBbHeight() * (0.85f - 0.4f * swallowProgress());
-            case PreyData.STOMACH -> getBbHeight() * 0.42;
-            default -> getBbHeight() * 0.6;
+    @Override
+    public double getPassengersRidingOffset() {
+        Entity passenger = getFirstPassenger();
+        float eye = passenger instanceof LivingEntity living ? living.getEyeHeight() : 1.62f;
+        double target = switch (phase()) {
+            case PreyData.MOUTH -> getBbHeight() * 0.90;
+            case PreyData.THROAT -> getBbHeight() * (0.85 - 0.40 * swallowProgress());
+            case PreyData.STOMACH -> getBbHeight() * 0.45;
+            default -> getBbHeight() * 0.60;
         };
+        return target - eye;
     }
 
     @Override public boolean removeWhenFarAway(double distance) { return !busy() && super.removeWhenFarAway(distance); }
