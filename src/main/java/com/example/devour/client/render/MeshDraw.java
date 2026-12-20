@@ -28,6 +28,36 @@ public final class MeshDraw {
         }
     }
 
+    /** Mucosa with longitudinal folds, transverse folds and two travelling peristaltic waves. */
+    public static void membrane(PoseStack pose, VertexConsumer vc, float cx, float cy, float cz,
+                                float rx, float ry, float rz, int argb, int light,
+                                float rugae, float waveAmp, float wavePos, int lat, int lon) {
+        if (lat < 2 || lon < 3) return;
+        for (int i = 0; i < lat; i++) {
+            float t0 = (float) Math.PI * i / lat, t1 = (float) Math.PI * (i + 1) / lat;
+            for (int j = 0; j < lon; j++) {
+                float p0 = 2f * (float) Math.PI * j / lon, p1 = 2f * (float) Math.PI * (j + 1) / lon;
+                quad(pose, vc,
+                        mp(cx, cy, cz, rx, ry, rz, t0, p0, rugae, waveAmp, wavePos),
+                        mp(cx, cy, cz, rx, ry, rz, t0, p1, rugae, waveAmp, wavePos),
+                        mp(cx, cy, cz, rx, ry, rz, t1, p1, rugae, waveAmp, wavePos),
+                        mp(cx, cy, cz, rx, ry, rz, t1, p0, rugae, waveAmp, wavePos), argb, light);
+            }
+        }
+    }
+
+    private static float[] mp(float cx, float cy, float cz, float rx, float ry, float rz,
+                              float t, float p, float rugae, float amp, float wavePos) {
+        float folds = 0.62f * Mth.sin(p * 9f + 0.7f * Mth.sin(t * 2.4f))
+                + 0.38f * Mth.sin(t * 7f + 0.4f * Mth.cos(p * 3f));
+        float w1 = (float) Math.exp(-Math.pow(t - wavePos, 2) / 0.055f);
+        float w2 = (float) Math.exp(-Math.pow(t - wavePos + 1.15f, 2) / 0.085f);
+        float k = 1f + rugae * folds - amp * w1 - amp * 0.65f * w2;
+        return new float[]{cx + rx * k * Mth.sin(t) * Mth.cos(p),
+                cy + ry * k * Mth.cos(t),
+                cz + rz * k * Mth.sin(t) * Mth.sin(p)};
+    }
+
     /** Backwards-compatible alias used by older render helpers. */
     public static void sphere(PoseStack pose, VertexConsumer vc, float cx, float cy, float cz,
                               float rx, float ry, float rz, int argb, int light, float wobble, float time) {

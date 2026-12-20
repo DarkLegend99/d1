@@ -44,5 +44,11 @@
   "gui.devour.inside_hint.2": "Hold Shift or R to escape",
   "gui.devour.inside_hint.3": "Tap or hold R to struggle",
   "gui.devour.inside_hint.4": "Tap or hold R to struggle",
-  "gui.devour.inside_hint.5": ""
+  "gui.devour.inside_hint.5": "",
+  "gui.devour.cine.0": "%s swallowed",
+  "gui.devour.cine.1": "Struggling fades",
+  "gui.devour.cine.2": "Peristalsis tightens",
+  "gui.devour.cine.3": "Silhouette dissolves",
+  "gui.devour.cine.4": "Absorbed",
+  "gui.devour.cine.skip": "Space / R — skip"
 }

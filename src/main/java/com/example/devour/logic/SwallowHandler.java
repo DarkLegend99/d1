@@ -90,6 +90,11 @@ public final class SwallowHandler {
             c.tick = 0;
             c.length = DigestionHandler.transitLength(mass);
             st.contents().add(c);
+            if (DevourConfig.CINE_ENABLED.get() && DevourConfig.CINE_MOBS.get().contains(key.toString())) {
+                DevourNetwork.CHANNEL.send(
+                        net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
+                        new DevourNetwork.StartCinePacket(key, c.name));
+            }
             st.setCooldown(DevourConfig.COOLDOWN.get());
             target.discard();
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 1.0f, 0.7f);

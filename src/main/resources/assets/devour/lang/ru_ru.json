@@ -44,5 +44,11 @@
   "gui.devour.inside_hint.2": "Удерживай Shift или R, чтобы вырваться",
   "gui.devour.inside_hint.3": "Нажимай R несколько раз или удерживай",
   "gui.devour.inside_hint.4": "Нажимай R несколько раз или удерживай",
-  "gui.devour.inside_hint.5": ""
+  "gui.devour.inside_hint.5": "",
+  "gui.devour.cine.0": "%s проглочена",
+  "gui.devour.cine.1": "Сопротивление затихает",
+  "gui.devour.cine.2": "Перистальтика сжимает",
+  "gui.devour.cine.3": "Силуэт растворяется",
+  "gui.devour.cine.4": "Усвоено",
+  "gui.devour.cine.skip": "Space / R — пропустить"
 }

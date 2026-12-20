@@ -2,6 +2,7 @@ package com.example.devour.client;
 
 import com.example.devour.DevourMod;
 import com.example.devour.capability.DevourCapabilities;
+import com.example.devour.client.cinematic.DigestionCinematic;
 import com.example.devour.client.gui.XrayPanel;
 import com.example.devour.config.DevourConfig;
 import com.example.devour.logic.SwallowHandler;
@@ -31,6 +32,10 @@ public final class ClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        if (DigestionCinematic.isActive()
+                && (mc.options.keyJump.isDown() || DevourClient.STRUGGLE.isDown())) {
+            DigestionCinematic.stop();
+        }
         BellyVisuals.tick(mc);
 
         while (DevourClient.SWALLOW.consumeClick()) {

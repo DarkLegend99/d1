@@ -18,7 +18,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class DevourNetwork {
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(DevourMod.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -29,6 +29,7 @@ public final class DevourNetwork {
         CHANNEL.registerMessage(i++, SyncPacket.class, SyncPacket::encode, SyncPacket::decode, SyncPacket::handle);
         CHANNEL.registerMessage(i++, SyncPreyPacket.class, SyncPreyPacket::encode, SyncPreyPacket::decode, SyncPreyPacket::handle);
         CHANNEL.registerMessage(i++, StrugglePacket.class, StrugglePacket::encode, StrugglePacket::decode, StrugglePacket::handle);
+        CHANNEL.registerMessage(i++, StartCinePacket.class, StartCinePacket::encode, StartCinePacket::decode, StartCinePacket::handle);
     }
     public static void syncToTrackers(ServerPlayer subject) {
         CompoundTag tag = subject.getCapability(DevourCapabilities.STOMACH).map(StomachData::save).orElseGet(CompoundTag::new);
@@ -106,4 +107,30 @@ public final class DevourNetwork {
             ctx.setPacketHandled(true);
         }
     }
+    public static class StartCinePacket {
+        final ResourceLocation type;
+        final String name;
+
+        public StartCinePacket(ResourceLocation type, String name) {
+            this.type = type;
+            this.name = name;
+        }
+
+        static void encode(StartCinePacket message, FriendlyByteBuf buffer) {
+            buffer.writeResourceLocation(message.type);
+            buffer.writeUtf(message.name, 128);
+        }
+
+        static StartCinePacket decode(FriendlyByteBuf buffer) {
+            return new StartCinePacket(buffer.readResourceLocation(), buffer.readUtf(128));
+        }
+
+        static void handle(StartCinePacket message, Supplier<NetworkEvent.Context> supplier) {
+            NetworkEvent.Context context = supplier.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ClientPacketHandler.startCinematic(message.type, message.name)));
+            context.setPacketHandled(true);
+        }
+    }
+
 }

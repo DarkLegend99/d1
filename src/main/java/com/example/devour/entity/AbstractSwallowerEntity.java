@@ -30,6 +30,7 @@ import java.util.List;
 public abstract class AbstractSwallowerEntity extends PathfinderMob {
     public static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> FULLNESS = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Integer> PHASE_TICK = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.INT);
     public static final int COIL_TICKS = 70, MOUTH_TICKS = 30, THROAT_TICKS = 40, SPIT_TICKS = 30;
 
     private int stateTick;
@@ -51,6 +52,7 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
         super.defineSynchedData();
         entityData.define(PHASE, 0);
         entityData.define(FULLNESS, 0f);
+        entityData.define(PHASE_TICK, 0);
     }
 
     protected abstract boolean serpentine();
@@ -64,12 +66,28 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     }
 
     public int phase() { return entityData.get(PHASE); }
-    public void setPhase(int phase) { entityData.set(PHASE, phase); stateTick = 0; }
+    public void setPhase(int phase) {
+        entityData.set(PHASE, phase);
+        stateTick = 0;
+        entityData.set(PHASE_TICK, 0);
+    }
+    public int phaseTick() { return entityData.get(PHASE_TICK); }
+    public float phaseProgress() {
+        int length = switch (phase()) {
+            case PreyData.GRAB -> serpentine() ? COIL_TICKS : 20;
+            case PreyData.MOUTH -> MOUTH_TICKS;
+            case PreyData.THROAT -> THROAT_TICKS;
+            case PreyData.STOMACH -> digestLength;
+            case PreyData.SPIT -> SPIT_TICKS;
+            default -> 1;
+        };
+        return net.minecraft.util.Mth.clamp(phaseTick() / (float) Math.max(1, length), 0f, 1f);
+    }
     public float fullness() { return entityData.get(FULLNESS); }
     private void setFullness(float value) { entityData.set(FULLNESS, Math.max(0f, Math.min(1.4f, value))); }
     public boolean busy() { return phase() != 0; }
     public boolean coiling() { return phase() == PreyData.GRAB; }
-    public float swallowProgress() { return net.minecraft.util.Mth.clamp(stateTick / (float) THROAT_TICKS, 0f, 1f); }
+    public float swallowProgress() { return net.minecraft.util.Mth.clamp(phaseTick() / (float) THROAT_TICKS, 0f, 1f); }
 
     private void syncPlayerPhase(ServerPlayer player, int phase, int length) {
         player.getCapability(DevourCapabilities.PREY).ifPresent(data -> {
@@ -97,6 +115,11 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             });
             DevourNetwork.syncPrey(player);
             playSound(SoundEvents.HONEY_DRINK, 1.0f, 0.6f);
+        } else {
+            // Non-player prey rides the mob during the visible lift/reach animation.
+            if (target.startRiding(this, true) && target instanceof Mob capturedMob) {
+                capturedMob.setNoAi(true);
+            }
         }
     }
 
@@ -109,13 +132,18 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             return;
         }
         stateTick++;
+        entityData.set(PHASE_TICK, stateTick);
         LivingEntity target = getTarget();
         boolean playerPrey = getFirstPassenger() instanceof ServerPlayer;
         switch (currentPhase) {
             case PreyData.GRAB -> {
-                if (target == null || !target.isAlive() || (!playerPrey && distanceTo(target) > 3.5f)) {
+                if (target == null || !target.isAlive() || (!playerPrey && getFirstPassenger() != target && distanceTo(target) > 3.5f)) {
                     reset();
                     break;
+                }
+                if (getFirstPassenger() instanceof LivingEntity captured && !(captured instanceof ServerPlayer)) {
+                    captured.setInvisible(false);
+                    captured.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 int required = serpentine() ? COIL_TICKS : 20;
                 if (stateTick >= required) {
@@ -130,9 +158,11 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             }
             case PreyData.MOUTH -> {
                 setFullness(Math.min(1.2f, fullness() + 0.015f));
-                if (playerPrey && getFirstPassenger() instanceof ServerPlayer player) {
-                    player.setInvisible(true);
-                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                if (getFirstPassenger() instanceof LivingEntity passenger) {
+                    // Let the passenger remain visible for the first few frames, then move them out of view.
+                    boolean hidden = passenger instanceof ServerPlayer || stateTick > 5;
+                    passenger.setInvisible(hidden);
+                    passenger.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 if (stateTick >= MOUTH_TICKS) {
                     setPhase(PreyData.THROAT);
@@ -140,9 +170,9 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
                 }
             }
             case PreyData.THROAT -> {
-                if (playerPrey && getFirstPassenger() instanceof ServerPlayer player) {
-                    player.setInvisible(true);
-                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                if (getFirstPassenger() instanceof LivingEntity passenger) {
+                    passenger.setInvisible(true);
+                    passenger.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 if (stateTick >= THROAT_TICKS) {
                     setTarget(null);
@@ -198,23 +228,35 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     }
 
     public void reset() {
-        if (getFirstPassenger() instanceof ServerPlayer player) spitPlayer(player, false);
+        if (getFirstPassenger() instanceof ServerPlayer player) {
+            spitPlayer(player, false);
+        } else if (getFirstPassenger() instanceof LivingEntity captured) {
+            captured.stopRiding();
+            captured.setInvisible(captured.hasEffect(MobEffects.INVISIBILITY));
+            if (captured instanceof Mob capturedMob) capturedMob.setNoAi(false);
+        }
         setTarget(null);
         setFullness(0f);
         setPhase(0);
     }
 
-    @Override protected boolean canAddPassenger(Entity entity) { return getPassengers().isEmpty() && entity instanceof Player; }
+    @Override protected boolean canAddPassenger(Entity entity) {
+        return getPassengers().isEmpty() && entity instanceof LivingEntity && entity != this;
+    }
     @Override public LivingEntity getControllingPassenger() { return null; }
     @Override public void onPassengerTurned(Entity entity) { }
 
-    @Override public double getPassengersRidingOffset() {
-        return switch (phase()) {
-            case PreyData.MOUTH -> getBbHeight() * 0.92;
-            case PreyData.THROAT -> getBbHeight() * (0.85f - 0.4f * swallowProgress());
-            case PreyData.STOMACH -> getBbHeight() * 0.42;
-            default -> getBbHeight() * 0.6;
+    @Override
+    public double getPassengersRidingOffset() {
+        Entity passenger = getFirstPassenger();
+        float eye = passenger instanceof LivingEntity living ? living.getEyeHeight() : 1.62f;
+        double target = switch (phase()) {
+            case PreyData.MOUTH -> getBbHeight() * 0.90;
+            case PreyData.THROAT -> getBbHeight() * (0.85 - 0.40 * swallowProgress());
+            case PreyData.STOMACH -> getBbHeight() * 0.45;
+            default -> getBbHeight() * 0.60;
         };
+        return target - eye;
     }
 
     @Override public boolean removeWhenFarAway(double distance) { return !busy() && super.removeWhenFarAway(distance); }
@@ -226,6 +268,7 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Phase", phase());
+        tag.putInt("PhaseTick", stateTick);
         tag.putFloat("Fullness", fullness());
         tag.putInt("DigestTick", digestTick);
         tag.putInt("DigestLength", digestLength);
@@ -238,6 +281,8 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setPhase(tag.getInt("Phase"));
+        stateTick = Math.max(0, tag.getInt("PhaseTick"));
+        entityData.set(PHASE_TICK, stateTick);
         setFullness(tag.getFloat("Fullness"));
         digestTick = tag.getInt("DigestTick");
         digestLength = Math.max(1, tag.getInt("DigestLength"));
