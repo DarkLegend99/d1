@@ -115,6 +115,11 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             });
             DevourNetwork.syncPrey(player);
             playSound(SoundEvents.HONEY_DRINK, 1.0f, 0.6f);
+        } else {
+            // Non-player prey rides the mob during the visible lift/reach animation.
+            if (target.startRiding(this, true) && target instanceof Mob capturedMob) {
+                capturedMob.setNoAi(true);
+            }
         }
     }
 
@@ -132,9 +137,13 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
         boolean playerPrey = getFirstPassenger() instanceof ServerPlayer;
         switch (currentPhase) {
             case PreyData.GRAB -> {
-                if (target == null || !target.isAlive() || (!playerPrey && distanceTo(target) > 3.5f)) {
+                if (target == null || !target.isAlive() || (!playerPrey && getFirstPassenger() != target && distanceTo(target) > 3.5f)) {
                     reset();
                     break;
+                }
+                if (getFirstPassenger() instanceof LivingEntity captured && !(captured instanceof ServerPlayer)) {
+                    captured.setInvisible(false);
+                    captured.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 int required = serpentine() ? COIL_TICKS : 20;
                 if (stateTick >= required) {
@@ -149,9 +158,11 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             }
             case PreyData.MOUTH -> {
                 setFullness(Math.min(1.2f, fullness() + 0.015f));
-                if (playerPrey && getFirstPassenger() instanceof ServerPlayer player) {
-                    player.setInvisible(true);
-                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                if (getFirstPassenger() instanceof LivingEntity passenger) {
+                    // Let the passenger remain visible for the first few frames, then move them out of view.
+                    boolean hidden = passenger instanceof ServerPlayer || stateTick > 5;
+                    passenger.setInvisible(hidden);
+                    passenger.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 if (stateTick >= MOUTH_TICKS) {
                     setPhase(PreyData.THROAT);
@@ -159,9 +170,9 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
                 }
             }
             case PreyData.THROAT -> {
-                if (playerPrey && getFirstPassenger() instanceof ServerPlayer player) {
-                    player.setInvisible(true);
-                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                if (getFirstPassenger() instanceof LivingEntity passenger) {
+                    passenger.setInvisible(true);
+                    passenger.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 }
                 if (stateTick >= THROAT_TICKS) {
                     setTarget(null);
@@ -217,23 +228,44 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     }
 
     public void reset() {
-        if (getFirstPassenger() instanceof ServerPlayer player) spitPlayer(player, false);
+        if (getFirstPassenger() instanceof ServerPlayer player) {
+            spitPlayer(player, false);
+        } else if (getFirstPassenger() instanceof LivingEntity captured) {
+            captured.stopRiding();
+            captured.setInvisible(captured.hasEffect(MobEffects.INVISIBILITY));
+            if (captured instanceof Mob capturedMob) capturedMob.setNoAi(false);
+        }
         setTarget(null);
         setFullness(0f);
         setPhase(0);
     }
 
-    @Override protected boolean canAddPassenger(Entity entity) { return getPassengers().isEmpty() && entity instanceof Player; }
+    @Override protected boolean canAddPassenger(Entity entity) {
+        return getPassengers().isEmpty() && entity instanceof LivingEntity && entity != this;
+    }
     @Override public LivingEntity getControllingPassenger() { return null; }
     @Override public void onPassengerTurned(Entity entity) { }
 
     @Override public double getPassengersRidingOffset() {
         return switch (phase()) {
+            case PreyData.GRAB -> getBbHeight() * (0.52f + 0.24f * phaseProgress());
             case PreyData.MOUTH -> getBbHeight() * 0.92;
             case PreyData.THROAT -> getBbHeight() * (0.85f - 0.4f * swallowProgress());
             case PreyData.STOMACH -> getBbHeight() * 0.42;
             default -> getBbHeight() * 0.6;
         };
+    }
+
+    @Override
+    public void positionRider(Entity passenger) {
+        super.positionRider(passenger);
+        if (passenger == getFirstPassenger()) {
+            // Slightly offset the lifted target towards the creature's face.
+            float forward = phase() == PreyData.GRAB ? 0.20f : phase() == PreyData.MOUTH ? 0.12f : 0.02f;
+            float yaw = getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
+            passenger.setPos(passenger.getX() - net.minecraft.util.Mth.sin(yaw) * forward,
+                    passenger.getY(), passenger.getZ() + net.minecraft.util.Mth.cos(yaw) * forward);
+        }
     }
 
     @Override public boolean removeWhenFarAway(double distance) { return !busy() && super.removeWhenFarAway(distance); }
