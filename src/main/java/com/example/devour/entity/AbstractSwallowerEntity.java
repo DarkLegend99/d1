@@ -30,6 +30,7 @@ import java.util.List;
 public abstract class AbstractSwallowerEntity extends PathfinderMob {
     public static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> FULLNESS = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Integer> PHASE_TICK = SynchedEntityData.defineId(AbstractSwallowerEntity.class, EntityDataSerializers.INT);
     public static final int COIL_TICKS = 70, MOUTH_TICKS = 30, THROAT_TICKS = 40, SPIT_TICKS = 30;
 
     private int stateTick;
@@ -51,6 +52,7 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
         super.defineSynchedData();
         entityData.define(PHASE, 0);
         entityData.define(FULLNESS, 0f);
+        entityData.define(PHASE_TICK, 0);
     }
 
     protected abstract boolean serpentine();
@@ -64,12 +66,28 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     }
 
     public int phase() { return entityData.get(PHASE); }
-    public void setPhase(int phase) { entityData.set(PHASE, phase); stateTick = 0; }
+    public void setPhase(int phase) {
+        entityData.set(PHASE, phase);
+        stateTick = 0;
+        entityData.set(PHASE_TICK, 0);
+    }
+    public int phaseTick() { return entityData.get(PHASE_TICK); }
+    public float phaseProgress() {
+        int length = switch (phase()) {
+            case PreyData.GRAB -> serpentine() ? COIL_TICKS : 20;
+            case PreyData.MOUTH -> MOUTH_TICKS;
+            case PreyData.THROAT -> THROAT_TICKS;
+            case PreyData.STOMACH -> digestLength;
+            case PreyData.SPIT -> SPIT_TICKS;
+            default -> 1;
+        };
+        return net.minecraft.util.Mth.clamp(phaseTick() / (float) Math.max(1, length), 0f, 1f);
+    }
     public float fullness() { return entityData.get(FULLNESS); }
     private void setFullness(float value) { entityData.set(FULLNESS, Math.max(0f, Math.min(1.4f, value))); }
     public boolean busy() { return phase() != 0; }
     public boolean coiling() { return phase() == PreyData.GRAB; }
-    public float swallowProgress() { return net.minecraft.util.Mth.clamp(stateTick / (float) THROAT_TICKS, 0f, 1f); }
+    public float swallowProgress() { return net.minecraft.util.Mth.clamp(phaseTick() / (float) THROAT_TICKS, 0f, 1f); }
 
     private void syncPlayerPhase(ServerPlayer player, int phase, int length) {
         player.getCapability(DevourCapabilities.PREY).ifPresent(data -> {
@@ -109,6 +127,7 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
             return;
         }
         stateTick++;
+        entityData.set(PHASE_TICK, stateTick);
         LivingEntity target = getTarget();
         boolean playerPrey = getFirstPassenger() instanceof ServerPlayer;
         switch (currentPhase) {
@@ -226,6 +245,7 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Phase", phase());
+        tag.putInt("PhaseTick", stateTick);
         tag.putFloat("Fullness", fullness());
         tag.putInt("DigestTick", digestTick);
         tag.putInt("DigestLength", digestLength);
@@ -238,6 +258,8 @@ public abstract class AbstractSwallowerEntity extends PathfinderMob {
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setPhase(tag.getInt("Phase"));
+        stateTick = Math.max(0, tag.getInt("PhaseTick"));
+        entityData.set(PHASE_TICK, stateTick);
         setFullness(tag.getFloat("Fullness"));
         digestTick = tag.getInt("DigestTick");
         digestLength = Math.max(1, tag.getInt("DigestLength"));
